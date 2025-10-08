@@ -8,3 +8,8 @@ variable "policy_arns" {
   type        = list(string)
   default     = []
 }
+
+variable "service_principals" {
+  description = "List of AWS services allowed to assume this role."
+  type        = list(string)
+}

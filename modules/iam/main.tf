@@ -7,7 +7,7 @@ resource "aws_iam_role" "this" {
       Action    = "sts:AssumeRole",
       Effect    = "Allow",
       Principal = {
-        Service = "lambda.amazonaws.com"
+        Service = var.service_principals
       }
     }]
   })
