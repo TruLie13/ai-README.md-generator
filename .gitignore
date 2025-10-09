@@ -20,3 +20,10 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+
+# Package installers and archives
+*.pkg
+*.dmg
+*.exe
+*.zip
+*.tar.gz
