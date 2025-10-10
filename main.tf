@@ -26,7 +26,7 @@ module "s3_bucket" {
   bucket_name = "readme-generator-output-bucket-${random_string.suffix.result}"
 }
 
-# Role for the Lambda function to run
+# Role for the Repo Scanner Lambda function to run
 module "lambda_execution_role" {
   source             = "./modules/iam"
   role_name          = "ReadmeGeneratorLambdaExecutionRole"
@@ -36,7 +36,7 @@ module "lambda_execution_role" {
   ]
 }
 
-# Role for the Bedrock Agent to use
+# Role for the Bedrock Agents to use
 module "bedrock_agent_role" {
   source             = "./modules/iam"
   role_name          = "ReadmeGeneratorBedrockAgentRole"
@@ -113,7 +113,7 @@ module "project_summarizer_agent" {
   instruction = <<-EOT
     You are an expert software developer writing a project summary for a README.md.
     Analyze the provided file list and write a confident, factual summary of the project's purpose and key components.
-    **Do not use uncertain or hedging language** like 'it appears to be,' 'likely,' or 'seems to be.' State your analysis as fact.
+    Do not use uncertain or hedging language like 'it appears to be,' 'likely,' or 'seems to be.' State your analysis as fact.
     Your response must be only the summary paragraph.
   EOT
 }
@@ -190,7 +190,6 @@ resource "aws_iam_policy" "orchestrator_permissions" {
   })
 }
 
-# Attach the policy to the ORCHESTRATOR role (not the lambda_execution_role)
 resource "aws_iam_role_policy_attachment" "orchestrator_permissions_attach" {
   role       = module.orchestrator_execution_role.role_name
   policy_arn = aws_iam_policy.orchestrator_permissions.arn
@@ -285,4 +284,43 @@ resource "aws_dynamodb_table" "terraform_locks" {
 output "terraform_state_bucket_name" {
   description = "The name of the S3 bucket for the Terraform state."
   value       = aws_s3_bucket.terraform_state.bucket
+}
+
+data "aws_iam_openid_connect_provider" "github" {
+  url = "https://token.actions.githubusercontent.com"
+}
+
+data "aws_iam_policy_document" "github_actions_trust_policy" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    effect  = "Allow"
+
+    principals {
+      type        = "Federated"
+      identifiers = [data.aws_iam_openid_connect_provider.github.arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      # This line ensures ONLY your specific repo can use this role
+      values   = ["repo:TruLie13/ai-README.md-generator:ref:refs/heads/main"]
+    }
+  }
+}
+
+resource "aws_iam_role" "github_actions_role" {
+  name               = "GitHubActionsRole-ReadmeGenerator"
+  assume_role_policy = data.aws_iam_policy_document.github_actions_trust_policy.json
+}
+
+resource "aws_iam_role_policy_attachment" "github_actions_permissions" {
+  role       = aws_iam_role.github_actions_role.name
+  # NOTE: In a production environment, you would create a custom, least-privilege policy.
+  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+}
+
+output "github_actions_role_arn" {
+  description = "The ARN of the IAM role for GitHub Actions."
+  value       = aws_iam_role.github_actions_role.arn
 }
