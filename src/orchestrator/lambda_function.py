@@ -22,12 +22,10 @@ FINAL_COMPILER_AGENT_ID = os.environ.get("FINAL_COMPILER_AGENT_ID")
 FINAL_COMPILER_AGENT_ALIAS_ID = os.environ.get("FINAL_COMPILER_AGENT_ALIAS_ID")
 OUTPUT_BUCKET = os.environ.get("OUTPUT_BUCKET")
 
-print(f"[DEBUG] OUTPUT_BUCKET = {OUTPUT_BUCKET}")
-
 
 def invoke_agent_helper(agent_id, alias_id, session_id, input_text):
     """A helper function to invoke a Bedrock agent and get the final response."""
-    print(f"Invoking agent {agent_id} with input: {input_text}")
+    print(f"Invoking agent {agent_id}...")
     try:
         response = bedrock_agent_runtime_client.invoke_agent(
             agentId=agent_id,
@@ -41,7 +39,7 @@ def invoke_agent_helper(agent_id, alias_id, session_id, input_text):
             chunk = event["chunk"]
             completion += chunk["bytes"].decode()
 
-        print(f"Agent {agent_id} returned: {completion}")
+        print(f"Agent {agent_id} returned successfully.")
         return completion
     except Exception as e:
         print(f"Error invoking agent {agent_id}: {e}")
@@ -50,45 +48,21 @@ def invoke_agent_helper(agent_id, alias_id, session_id, input_text):
 
 def handler(event, context):
     """The main Lambda handler function."""
-    print(f"Orchestrator started with event: {json.dumps(event)}")
+    print("Orchestrator started.")
 
-    # 1. Get the repo URL from the S3 event trigger
-    bucket = event['Records'][0]['s3']['bucket']['name']
-    key = urllib.parse.unquote_plus(event['Records'][0]['s3']['object']['key'])
-    # Decode the filename: https---github.com-TruLie13-municipal-ai becomes https://github.com/TruLie13/municipal-ai
-    # First replace inputs/ prefix, then --- to ://, then the FIRST two hyphens to slashes
+    # 1. Get the S3 object key and decode it to get the original repo URL
+    key = event['Records'][0]['s3']['object']['key']
     filename = key.replace('inputs/', '')
-    repo_url = filename.replace('---', '://', 1)  # Replace only the first ---
-    # Replace the next two hyphens with slashes (after ://)
-    parts = repo_url.split('://', 1)
-    if len(parts) == 2:
-        domain_and_path = parts[1]
-        # Replace first hyphen with /, second hyphen with /
-        domain_and_path = domain_and_path.replace('-', '/', 2)
-        repo_url = parts[0] + '://' + domain_and_path
+    repo_url = urllib.parse.unquote_plus(filename)
+
+    # 2. Define variables for the workflow
     session_id = context.aws_request_id
-
-    print(f"[DEBUG] Bucket: {bucket}")
-    print(f"[DEBUG] Key: {key}")
-    print(f"[DEBUG] Repo URL: {repo_url}")
-    print(f"[DEBUG] Output Bucket: {OUTPUT_BUCKET}")
-    print(f"[DEBUG] Session ID: {session_id}")
-
-    # 2. Check if a README already exists to avoid reprocessing
     sanitized_repo_name = repo_url.split('/')[-1].replace('.git', '')
     output_key = f"outputs/{sanitized_repo_name}/README.md"
 
-    print(f"[DEBUG] Sanitized repo name: {sanitized_repo_name}")
-    print(f"[DEBUG] Output key: {output_key}")
+    print(f"Processing repository: {repo_url}")
 
-    # Skip the HeadObject check for now - we'll just proceed with generation
-    # and overwrite if needed. This avoids the 403 permission issue.
-    print("[DEBUG] Skipping existence check, proceeding with generation...")
-
-    # --- AGENT INVOCATION CHAIN ---
-
-    # 3. Call analytical agents
-    print("[DEBUG] Starting agent invocation chain...")
+    # 3. Call the analytical agents in sequence
     file_list_json = invoke_agent_helper(
         REPO_SCANNER_AGENT_ID, REPO_SCANNER_AGENT_ALIAS_ID, session_id, repo_url
     )
@@ -102,7 +76,7 @@ def handler(event, context):
         USAGE_EXAMPLES_AGENT_ID, USAGE_EXAMPLES_AGENT_ALIAS_ID, session_id, file_list_json
     )
 
-    # 4. Assemble inputs for the Final_Compiler_Agent
+    # 4. Assemble the inputs for the final compiler agent
     compiler_input = {
         "repository_name": sanitized_repo_name,
         "project_summary": project_summary,
@@ -111,20 +85,21 @@ def handler(event, context):
     }
     compiler_input_json = json.dumps(compiler_input)
 
-    # 5. Call the Final_Compiler_Agent to get the final Markdown
-    readme_content = invoke_agent_helper(
+    # 5. Call the compiler agent to get the raw Markdown output
+    raw_output = invoke_agent_helper(
         FINAL_COMPILER_AGENT_ID, FINAL_COMPILER_AGENT_ALIAS_ID, session_id, compiler_input_json
     )
 
     # 6. Clean the agent's output to remove any preamble before the first headline
-    readme_content = raw_output
+    # This is the corrected, robust cleanup logic.
+    readme_content = raw_output  # Set a safe default
     try:
         # Find the first H1 header ('# ') and take everything from that point onward
         start_index = raw_output.index('# ')
         readme_content = raw_output[start_index:]
         print("Successfully removed preamble from agent output.")
     except ValueError:
-        # This will run if the agent behaves and doesn't include a preamble
+        # This will run if the agent behaves and doesn't include a preamble with a space
         print("No preamble found, using raw output.")
 
     # 7. Upload the final, cleaned README.md to the output S3 bucket
@@ -138,8 +113,6 @@ def handler(event, context):
         print(
             f"Successfully uploaded README.md to s3://{OUTPUT_BUCKET}/{output_key}")
     except Exception as e:
-        print(f"Error uploading README.md to S3: {e}")
-        raise e
         print(f"Error uploading README.md to S3: {e}")
         raise e
 
