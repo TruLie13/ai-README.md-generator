@@ -1,32 +1,38 @@
 
-The provided JSON object contains the following sections for a README file:
-- repository_name: "municipal-ai"
-- project_summary: A description of the project's purpose and functionality
-- installation_guide: Instructions for installing the project's dependencies
-- usage_examples: An example command for running the project
+Based on the provided JSON object, I need to generate a README.md file with the following sections:
 
-To compile these sections into a well-formatted Markdown document, I will:
-1. Use the repository_name as the main H1 header
-2. Add the project_summary under an H2 header "## Project Summary"
-3. Add the installation_guide under an H2 header "## Installation"
-4. Add the usage_examples under an H2 header "## Usage"
+1. H1 header with the repository name
+2. Project Summary section
+3. Installation section with the installation guide wrapped in a bash code block
+4. Usage section with the usage examples wrapped in a bash code block
+
+I will follow the guidelines and structure the output as a pure Markdown document.
 
 
 # municipal-ai
 
 ## Project Summary
-This appears to be a Python project focused on ingesting and processing data from PDF files using optical character recognition (OCR). The extracted text is likely cleaned and loaded into a database for further processing or analysis. The project includes a text-based user interface, unit tests, and utilizes GitHub Actions for continuous integration. The main purpose seems to be building a data ingestion pipeline with OCR capabilities, potentially for processing municipal or government documents in PDF format.
+This Python project appears to be a system for ingesting and processing municipal documents or data. The key components are:
+
+- ingest.py and load_to_db.py suggest functionality to load data into a database
+- full_text_ocr.txt and full_text_ocr_cleaned.txt are likely OCR output text files from document processing
+- logic.py probably contains core business logic for processing the ingested data
+- check_db.py is likely for verifying data in the database
+- main.py is the main entry point script
+- tui.py implements a text-based user interface
+- tests/test_retriever.py contains tests for data retrieval
+- .github/workflows/ci.yml is a GitHub Actions workflow for continuous integration
+- source_data/test_file.pdf is a sample document for testing
+- requirements.txt lists the project's Python dependencies
 
 ## Installation
-Getting Started
 
-Since the file 'requirements.txt' is present, to install the dependencies for this Python project, run the following command:
-
-```
+```bash
 pip install -r requirements.txt
 ```
 
-This will install all the required Python packages and libraries listed in the requirements.txt file.
-
 ## Usage
+
+```bash
 python main.py
+```

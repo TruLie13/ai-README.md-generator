@@ -116,9 +116,19 @@ def handler(event, context):
         FINAL_COMPILER_AGENT_ID, FINAL_COMPILER_AGENT_ALIAS_ID, session_id, compiler_input_json
     )
 
-    # 6. Upload the final README.md to the output S3 bucket
+    # 6. Clean the agent's output to remove any preamble before the first headline
+    readme_content = raw_output
     try:
-        print(f"[DEBUG] Attempting PutObject to {OUTPUT_BUCKET}/{output_key}")
+        # Find the first H1 header ('# ') and take everything from that point onward
+        start_index = raw_output.index('# ')
+        readme_content = raw_output[start_index:]
+        print("Successfully removed preamble from agent output.")
+    except ValueError:
+        # This will run if the agent behaves and doesn't include a preamble
+        print("No preamble found, using raw output.")
+
+    # 7. Upload the final, cleaned README.md to the output S3 bucket
+    try:
         s3_client.put_object(
             Bucket=OUTPUT_BUCKET,
             Key=output_key,
@@ -128,6 +138,8 @@ def handler(event, context):
         print(
             f"Successfully uploaded README.md to s3://{OUTPUT_BUCKET}/{output_key}")
     except Exception as e:
+        print(f"Error uploading README.md to S3: {e}")
+        raise e
         print(f"Error uploading README.md to S3: {e}")
         raise e
 

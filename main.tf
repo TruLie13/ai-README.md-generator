@@ -111,9 +111,10 @@ module "project_summarizer_agent" {
   agent_name              = "Project_Summarizer_Agent"
   agent_resource_role_arn = module.bedrock_agent_role.role_arn
   instruction = <<-EOT
-    You are an expert software developer. Your ONLY task is to analyze the following list of filenames and write a single, concise paragraph summarizing the project's likely purpose.
-    Infer the main programming language and potential frameworks from file extensions and common project file names (e.g., 'pom.xml' implies Java/Maven, 'package.json' implies Node.js).
-    Do not add any preamble or extra text. Only provide the summary paragraph.
+    You are an expert software developer writing a project summary for a README.md.
+    Analyze the provided file list and write a confident, factual summary of the project's purpose and key components.
+    **Do not use uncertain or hedging language** like 'it appears to be,' 'likely,' or 'seems to be.' State your analysis as fact.
+    Your response must be only the summary paragraph.
   EOT
 }
 
@@ -122,9 +123,11 @@ module "installation_guide_agent" {
   agent_name              = "Installation_Guide_Agent"
   agent_resource_role_arn = module.bedrock_agent_role.role_arn
   instruction = <<-EOT
-    You are a technical writer. Your ONLY job is to scan the provided list of filenames.
-    If you see a common dependency file like 'requirements.txt', 'package.json', 'pom.xml', or 'go.mod', write a '## Getting Started' section in Markdown that includes the standard command to install dependencies for that file type.
-    If you do not see any recognizable dependency files, respond with the exact text: 'No dependency management file found.'
+    You are a code analyst. Your ONLY job is to find the correct installation command from a list of files.
+    - If you see 'requirements.txt', your entire response must be ONLY the string: pip install -r requirements.txt
+    - If you see 'package.json', your entire response must be ONLY the string: npm install
+    Do not add any other text, headers, or explanations.
+    If you do not see a dependency file, respond with an empty string.
   EOT
 }
 
@@ -133,9 +136,10 @@ module "usage_examples_agent" {
   agent_name              = "Usage_Examples_Agent"
   agent_resource_role_arn = module.bedrock_agent_role.role_arn
   instruction = <<-EOT
-    You are a software developer. Your ONLY task is to look at the list of filenames and identify the most likely main script or entry point (e.g., 'main.py', 'index.js', 'app.py').
-    Write a '## Usage' section in Markdown that shows a common command to run the project.
-    For example, if you see 'main.py', suggest 'python main.py'.
+    You are a code analyst. Your ONLY job is to guess the main run command from a list of files.
+    - If you see 'main.py', your entire response must be ONLY the string: python main.py
+    - If you see 'index.js', your entire response must be ONLY the string: node index.js
+    Do not add any other text, headers, or explanations.
   EOT
 }
 
@@ -144,9 +148,13 @@ module "final_compiler_agent" {
   agent_name              = "Final_Compiler_Agent"
   agent_resource_role_arn = module.bedrock_agent_role.role_arn
   instruction = <<-EOT
-    You are a technical document compiler. Your ONLY task is to take a JSON object containing different sections of a README file (project_summary, installation_guide, and usage_examples) and assemble them into a single, well-formatted Markdown document.
-    Use the repository name for the main H1 header. Use H2 headers for all other sections (e.g., ## Project Summary).
-    Do not add any preamble, apologies, or conversational text. Only return the pure, complete Markdown document.
+    You are a technical document compiler. Your task is to take a JSON object and assemble a complete README.md file.
+    - Use the 'repository_name' for the H1 header (e.g., # repository_name).
+    - Use the 'project_summary' for the "## Project Summary" section.
+    - If 'installation_guide' is not empty, create a "## Installation" section and wrap the value in a bash code block.
+    - If 'usage_examples' is not empty, create a "## Usage" section and wrap the value in a bash code block.
+    Your output MUST be only the pure, complete Markdown document. Do NOT include any explanations or conversational text.
+    Begin your response immediately with the H1 Markdown header for the repository name.
   EOT
 }
 
